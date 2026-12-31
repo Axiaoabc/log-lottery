@@ -33,6 +33,8 @@ const OPEN_STAGGER = FAST ? 0.005 : 0.05
 
 function createStage(container) {
   /* ---------- flow state ---------- */
+  const video = container.querySelector('video')
+  let orbitView = false
   let phase = 'idle'
   let phaseT = 0
   let elapsed = 0
@@ -51,6 +53,12 @@ function createStage(container) {
   function setPhase(p) {
     phase = p
     state.phase = p
+    if (p === 'cranking' && !orbitView) {
+      video.play().catch(() => { orbitView = true })
+    } else if (p === 'idle') {
+      video.pause()
+      video.currentTime = 0
+    }
   }
 
   /* ---------- renderer / scene / camera ---------- */
@@ -58,10 +66,10 @@ function createStage(container) {
   canvas.id = 'scene'
   container.appendChild(canvas)
 
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
-  const DPR = Math.min(Math.max(window.devicePixelRatio || 1, 1.25) * 1.2, 2.4)
+  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' })
+  const DPR = Math.min(window.devicePixelRatio || 1, 2)
   renderer.setPixelRatio(DPR)
-  renderer.setSize(window.innerWidth, window.innerHeight)
+  renderer.setSize(container.clientWidth, container.clientHeight)
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFSoftShadowMap
   renderer.toneMapping = THREE.ACESFilmicToneMapping
@@ -132,21 +140,21 @@ function createStage(container) {
     t.colorSpace = THREE.SRGBColorSpace
     return t
   }
-  scene.background = makeBackdrop()
+  const backdrop = makeBackdrop()
 
-  const camera = new THREE.PerspectiveCamera(33, window.innerWidth / window.innerHeight, 0.1, 60)
+  const camera = new THREE.PerspectiveCamera(33, container.clientWidth / container.clientHeight, 0.1, 60)
   const cam = { az: 0, pol: 1.45, dist: 4.05, target: new THREE.Vector3(0, 0.62, 0) }
 
   // 带 MSAA 的渲染目标 + 正确像素比，避免后处理把画面糊掉
-  const renderTarget = new THREE.WebGLRenderTarget(window.innerWidth, window.innerHeight, {
+  const renderTarget = new THREE.WebGLRenderTarget(container.clientWidth, container.clientHeight, {
     type: THREE.HalfFloatType,
     samples: 4
   })
   const composer = new EffectComposer(renderer, renderTarget)
   composer.setPixelRatio(DPR)
-  composer.setSize(window.innerWidth, window.innerHeight)
+  composer.setSize(container.clientWidth, container.clientHeight)
   composer.addPass(new RenderPass(scene, camera))
-  const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.22, 0.42, 0.92)
+  const bloomPass = new UnrealBloomPass(new THREE.Vector2(container.clientWidth, container.clientHeight), 0.22, 0.42, 0.92)
   composer.addPass(bloomPass)
   composer.addPass(new OutputPass())
 
@@ -249,9 +257,9 @@ function createStage(container) {
     lilac: new THREE.MeshStandardMaterial({ color: 0xc4c8f5, metalness: 0.35, roughness: 0.3, envMapIntensity: 1.0, emissive: 0x2f3aa8, emissiveIntensity: 0.08 }),
     deep: new THREE.MeshStandardMaterial({ color: 0x141a56, metalness: 0.75, roughness: 0.3 }),
     dark: new THREE.MeshStandardMaterial({ color: 0x080b2a, metalness: 0.6, roughness: 0.5 }),
-    floor: new THREE.MeshStandardMaterial({ color: 0x04061a, metalness: 0.72, roughness: 0.3, envMapIntensity: 0.35 }),
+    floor: new THREE.MeshBasicMaterial({ color: 0x090b27 }),
     glass: new THREE.MeshPhysicalMaterial({
-      color: 0xffffff, roughness: 0.02, metalness: 0, transmission: 1, thickness: 0.04, ior: 1.5,
+      color: 0xffffff, roughness: 0.02, metalness: 0, transparent: true, opacity: 0.16, transmission: 0, thickness: 0.04, ior: 1.5,
       attenuationColor: new THREE.Color(0x7fc8ff), attenuationDistance: 0.45,
       clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.9, specularIntensity: 1, depthWrite: false
     }),
@@ -355,6 +363,9 @@ function createStage(container) {
     scene.add(m)
     return m
   }
+  addTierRing(1.58, 0.018, neonMat(C.blue, 1.25), 0.012)
+  addTierRing(1.12, 0.045, M.tierB, 0.012)
+  addTierRing(1.05, 0.008, neonMat(C.violet, 1.3), 0.012)
   addTierRing(0.705, 0.013, neonMat(C.white, 1.05), 0.10)
   addTierRing(0.605, 0.010, neonMat(C.white, 1.0), 0.18)
   addTierRing(0.505, 0.012, neonMat(C.cyan, 0.9), 0.26)
@@ -381,6 +392,7 @@ function createStage(container) {
 
   for (let i = 0; i < 12; i++) {
     const a = (i / 12) * Math.PI * 2 + Math.PI / 12
+    if (Math.cos(a) > 0.9) continue
     const slit = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.075, 0.012), i % 2 ? neonMat(C.white, 1.35) : neonMat(C.cyan, 1.15))
     slit.position.set(Math.sin(a) * 0.447, 0.33, Math.cos(a) * 0.447)
     slit.rotation.y = a
@@ -398,14 +410,14 @@ function createStage(container) {
     grad.addColorStop(0.55, '#bfe8ff')
     grad.addColorStop(1, '#4f8cff')
     g.fillStyle = grad
-    const name = (company || 'NEXUS').toUpperCase()
+    const name = company
     let size = 122
     g.font = '700 ' + size + 'px Consolas, "Segoe UI", sans-serif'
     while (g.measureText(name).width > 900 && size > 52) {
       size -= 6
       g.font = '700 ' + size + 'px Consolas, "Segoe UI", sans-serif'
     }
-    g.fillText(name, 512, 104)
+    g.fillText(name, 512, 104, 920)
     g.font = '700 40px "PingFang SC", "Microsoft YaHei", sans-serif'
     g.fillStyle = 'rgba(200, 235, 255, 0.95)'
     g.fillText('L U C K Y   D R A W  ·  抽 奖', 512, 212)
@@ -415,8 +427,8 @@ function createStage(container) {
     return t
   }
   const logoBand = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.423, 0.473, 0.085, 48, 1, true, -0.42, 0.84),
-    new THREE.MeshBasicMaterial({ map: makeLogoTexture('NEXUS'), transparent: true, depthWrite: false, color: new THREE.Color(0xffffff).multiplyScalar(1.0), side: THREE.FrontSide })
+    new THREE.CylinderGeometry(0.434, 0.465, 0.085, 48, 1, true, -0.44, 0.88),
+    new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, color: new THREE.Color(0xffffff).multiplyScalar(1.0), side: THREE.FrontSide })
   )
   logoBand.position.y = 0.33
   machine.add(logoBand)
@@ -617,6 +629,10 @@ function createStage(container) {
   )
   signScreen.position.set(0, 1.25, 0.042)
   signGroup.add(signScreen)
+  const rearSign = signScreen.clone()
+  rearSign.rotation.y = Math.PI
+  rearSign.position.z = -0.042
+  signGroup.add(rearSign)
 
   /* crank: swings forward/back around the horizontal X axis */
   const crankMount = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.14, 20).rotateZ(Math.PI / 2), M.hull2)
@@ -682,7 +698,7 @@ function createStage(container) {
   })()
 
   /* ---------- capsules ---------- */
-  const CAP_R = 0.07
+  const CAP_R = 0.079
   const CH_R = 0.40
   const FLOOR_Y = 0.47
   const CEIL_Y = 1.0
@@ -889,6 +905,7 @@ function createStage(container) {
   function burstConfetti(origin, count) {
     for (let i = 0; i < count; i++) {
       const m = new THREE.Mesh(confGeo, confMats[i % confMats.length])
+      m.layers.enable(1)
       m.position.copy(origin).add(new THREE.Vector3((Math.random() - 0.5) * 0.05, 0.02, (Math.random() - 0.5) * 0.05))
       m.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6)
       scene.add(m)
@@ -1009,6 +1026,7 @@ function createStage(container) {
       c.quat.setFromEuler(new THREE.Euler(Math.random() * 6, Math.random() * 6, Math.random() * 6))
       c.group.position.copy(c.pos)
       c.group.quaternion.copy(c.quat)
+      c.group.traverse(part => part.layers.disable(1))
       c.active = true
     }
     batch = []
@@ -1207,6 +1225,7 @@ function createStage(container) {
       ring.position.copy(item.slot)
       ring.position.y += 0.002
       if (!multi) ring.rotation.x = -Math.PI / 2
+      ring.layers.enable(1)
       ring.visible = false
       scene.add(ring)
       pulses.push(ring)
@@ -1243,6 +1262,7 @@ function createStage(container) {
           if (phaseT >= item.delay) {
             item.launched = true
             item.c.active = false
+            item.c.group.traverse(part => part.layers.enable(1))
             item.curve = makeDropCurve(item.c.pos.clone(), item.slot, multi)
           } else {
             allDone = false
@@ -1338,8 +1358,12 @@ function createStage(container) {
   let az0 = 0, pol0 = 0
 
   function hitCrank(clientX, clientY) {
-    ndc.x = (clientX / window.innerWidth) * 2 - 1
-    ndc.y = -(clientY / window.innerHeight) * 2 + 1
+    const rect = canvas.getBoundingClientRect()
+    const x = (clientX - rect.left) / rect.width
+    const y = (clientY - rect.top) / rect.height
+    if (!orbitView && !video.error) return x > 0.32 && x < 0.37 && y > 0.4 && y < 0.54
+    ndc.x = x * 2 - 1
+    ndc.y = 1 - y * 2
     raycaster.setFromCamera(ndc, camera)
     return raycaster.intersectObjects(crankHits, false).length > 0
   }
@@ -1356,7 +1380,9 @@ function createStage(container) {
     if (dragging) {
       const dx = e.clientX - px, dy = e.clientY - py
       if (Math.abs(dx) + Math.abs(dy) > 5) moved = true
-      cam.az = clamp(az0 - dx * 0.0046, -0.72, 0.8)
+      if (moved) orbitView = true
+      // 横向拖动半个舞台宽度转一周，跨过正面时连续旋转。
+      cam.az = az0 - dx / container.clientWidth * Math.PI * 4
       cam.pol = clamp(pol0 - dy * 0.004, 1.08, 1.46)
     } else {
       canvas.style.cursor = hitCrank(e.clientX, e.clientY) ? 'pointer' : 'grab'
@@ -1373,8 +1399,14 @@ function createStage(container) {
   }
   function onWheel(e) {
     e.preventDefault()
+    orbitView = true
     cam.dist = clamp(cam.dist + e.deltaY * 0.001, 3.4, 5.4)
   }
+  function resetView() {
+    orbitView = false
+    Object.assign(cam, { az: 0, pol: 1.45, dist: 4.05 })
+  }
+  canvas.addEventListener('dblclick', resetView)
   canvas.addEventListener('pointerdown', onPointerDown)
   canvas.addEventListener('pointermove', onPointerMove)
   canvas.addEventListener('pointerup', onPointerUp)
@@ -1382,21 +1414,25 @@ function createStage(container) {
   canvas.addEventListener('wheel', onWheel, { passive: false })
 
   function onResize() {
-    camera.aspect = window.innerWidth / window.innerHeight
+    camera.aspect = container.clientWidth / container.clientHeight
     camera.updateProjectionMatrix()
     renderer.setPixelRatio(DPR)
-    renderer.setSize(window.innerWidth, window.innerHeight)
+    renderer.setSize(container.clientWidth, container.clientHeight)
     composer.setPixelRatio(DPR)
-    composer.setSize(window.innerWidth, window.innerHeight)
+    composer.setSize(container.clientWidth, container.clientHeight)
   }
   window.addEventListener('resize', onResize)
 
   /* ---------- main loop ---------- */
+  // 第 1 层只叠加出球、开球和礼花。拖动或缩放时切回完整 3D 场景。
+  scene.traverse(part => {
+    if (part.isLight) part.layers.enable(1)
+  })
   const clock = new THREE.Clock()
   let rafId = 0
   let disposed = false
   const proj = new THREE.Vector3()
-  const hintWorld = new THREE.Vector3(-0.54, 0.88, 0.18)
+  const hintWorld = new THREE.Vector3()
 
   function frame() {
     if (disposed) return
@@ -1410,7 +1446,7 @@ function createStage(container) {
     starGroup.rotation.z = elapsed * 0.16
     starGroup.rotation.y = 0.26 + Math.sin(elapsed * 0.4) * 0.12
 
-    stepPhysics(dt)
+    if (phase !== 'idle' || orbitView || video.error) stepPhysics(dt)
     updateMachine(dt)
     updateConfetti(dt)
     updateDust(dt)
@@ -1418,16 +1454,32 @@ function createStage(container) {
 
     if (!hintEl || !hintEl.isConnected) hintEl = document.getElementById('crankHint')
     if (hintEl) {
-      const show = phase === 'idle' && state.ready && !state.popupVisible
-      if (show) {
+      const crankVisible = Math.sin(cam.az) < 0.55 || (!orbitView && !video.error)
+      const show = crankVisible && phase === 'idle' && state.ready && !state.popupVisible
+      if (show && (orbitView || video.error)) {
+        crankKnob.getWorldPosition(hintWorld)
         proj.copy(hintWorld).project(camera)
-        hintEl.style.left = ((proj.x * 0.5 + 0.5) * window.innerWidth - 14) + 'px'
-        hintEl.style.top = ((-proj.y * 0.5 + 0.5) * window.innerHeight) + 'px'
+        const gap = container.clientWidth * 0.025
+        const offset = proj.x > 0 ? hintEl.offsetWidth + gap : -gap
+        hintEl.style.left = ((proj.x * 0.5 + 0.5) * container.clientWidth + offset) + 'px'
+        hintEl.style.top = ((-proj.y * 0.5 + 0.5) * container.clientHeight) + 'px'
+      } else if (hintEl.hasAttribute('style')) {
+        hintEl.removeAttribute('style')
       }
       hintEl.classList.toggle('show', show)
     }
 
-    composer.render()
+    const fullScene = orbitView || !!video.error
+    canvas.classList.toggle('standby', !fullScene && (phase === 'idle' || phase === 'cranking'))
+    if (fullScene) {
+      camera.layers.set(0)
+      scene.background = backdrop
+      composer.render()
+    } else if (phase !== 'idle' && phase !== 'cranking') {
+      camera.layers.set(1)
+      scene.background = null
+      renderer.render(scene, camera)
+    }
   }
 
   async function boot() {
@@ -1435,11 +1487,8 @@ function createStage(container) {
     bridge.attach()
 
     // 用企业标识刷新机身铭牌
-    const company = state.COMPANY || 'LOG-LOTTERY'
-    const oldMap = logoBand.material.map
-    logoBand.material.map = makeLogoTexture(company)
+    logoBand.material.map = makeLogoTexture(state.COMPANY)
     logoBand.material.needsUpdate = true
-    if (oldMap) oldMap.dispose()
 
     state.ready = true
   }
@@ -1451,6 +1500,10 @@ function createStage(container) {
     clearTimeout(glitchTimerB)
     document.body.classList.remove('glitching')
     window.removeEventListener('resize', onResize)
+    video.pause()
+    logoBand.material.map?.dispose()
+    backdrop.dispose()
+    canvas.removeEventListener('dblclick', resetView)
     canvas.removeEventListener('pointerdown', onPointerDown)
     canvas.removeEventListener('pointermove', onPointerMove)
     canvas.removeEventListener('pointerup', onPointerUp)

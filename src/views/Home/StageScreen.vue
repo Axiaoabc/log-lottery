@@ -1,32 +1,26 @@
 <template>
   <div class="stage-ui">
-    <!-- 顶栏 -->
+    <div class="stage-frame" aria-hidden="true">
+      <i v-for="corner in 4" :key="corner"></i>
+    </div>
     <header class="topbar">
-      <div class="logo">
-        <div class="logo-mark"><i></i><i></i><i></i><i></i></div>
-        <div class="logo-text">
-          <b>LOG-LOTTERY</b>
-          <span>{{ state.topTitle || state.COMPANY || 'LUCKY DRAW' }}</span>
-        </div>
-      </div>
-
-      <div class="stats">
+      <div class="stage-stats">
         <div class="stat-pill">
           <div class="stat-icon">
             <svg viewBox="0 0 24 24" fill="none" stroke="#bfe4ff" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="3.2"/><path d="M5 19c1.2-3.2 3.8-4.8 7-4.8s5.8 1.6 7 4.8"/></svg>
           </div>
           <div class="stat-body">
-            <label>活动参与总人数 <em>Participants</em></label>
-            <div class="stat-value"><span>{{ participantsText }}</span><small>人</small></div>
+            <label><em>Participants</em> 活动参与总人数</label>
+            <div class="stage-stat-value"><span>{{ participantsText }}</span><small>人</small></div>
           </div>
         </div>
         <div class="stat-pill">
           <div class="stat-icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="#bfe4ff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/></svg>
+            <svg viewBox="0 0 24 24" fill="none" stroke="#bfe4ff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h12v14H3z M15 10l6-4v12l-6-4"/></svg>
           </div>
           <div class="stat-body">
             <label>全网直播观看人数 <em>Audience</em></label>
-            <div class="stat-value"><span>{{ audienceText }}</span><small>人</small></div>
+            <div class="stage-stat-value"><span>{{ audienceText }}</span><small>人</small></div>
           </div>
         </div>
       </div>
@@ -48,12 +42,12 @@
     </div>
 
     <!-- 左侧奖品列表 -->
-    <aside class="panel prize-panel" :class="{ compact: prizeItems.length > 5 }">
-      <div class="panel-tab"><i></i>奖品列表 <em>Prize list</em></div>
-      <div class="panel-body">
+    <aside class="panel prize-panel">
+      <div class="panel-tab"><i></i>奖品列表 <em>List of prizes</em></div>
+      <div ref="prizeList" class="panel-body" tabindex="0" aria-label="滚动查看奖品">
         <div
           v-for="x in prizeItems"
-          :key="x.p.type"
+          :key="x.p.id"
           class="prize-item"
           :class="{ shine: x.shine, done: x.done, hit: x.hit }"
         >
@@ -66,27 +60,14 @@
             </div>
             <span class="qty">x{{ x.remaining }}</span>
           </div>
-          <svg v-if="x.shine" class="prize-bolt-svg" viewBox="0 0 300 160" preserveAspectRatio="none" aria-hidden="true">
-            <path class="bolt-base" d="M6,142 L28,134 L42,150 L66,136 L84,152 L110,138 L134,152 L158,139 L182,151 L206,138 L230,150 L250,137 L270,148 L282,128 L272,112 L286,96 L274,78 L288,60 L276,42 L288,24 L280,6"/>
-            <path class="bolt-flow" pathLength="100" d="M6,142 L28,134 L42,150 L66,136 L84,152 L110,138 L134,152 L158,139 L182,151 L206,138 L230,150 L250,137 L270,148 L282,128 L272,112 L286,96 L274,78 L288,60 L276,42 L288,24 L280,6"/>
-            <path class="bolt-flow2" pathLength="100" d="M6,142 L28,134 L42,150 L66,136 L84,152 L110,138 L134,152 L158,139 L182,151 L206,138 L230,150 L250,137 L270,148 L282,128 L272,112 L286,96 L274,78 L288,60 L276,42 L288,24 L280,6"/>
-            <path class="bolt-zap" d="M84,152 L76,138 L92,142"/>
-            <path class="bolt-zap" d="M230,150 L246,134 L238,131"/>
-            <path class="bolt-zap" d="M286,96 L268,104 L272,112"/>
-            <path class="bolt-zap" d="M288,24 L272,30"/>
-            <circle class="bolt-spark" cx="42" cy="150" r="1.9"/>
-            <circle class="bolt-spark" cx="134" cy="152" r="1.7"/>
-            <circle class="bolt-spark" cx="250" cy="137" r="2"/>
-            <circle class="bolt-spark" cx="286" cy="96" r="1.8"/>
-            <circle class="bolt-spark" cx="288" cy="24" r="1.6"/>
-          </svg>
+          <video v-if="x.shine" class="prize-glow" src="/stage/prize-glow.webm" autoplay loop muted playsinline aria-hidden="true"></video>
         </div>
       </div>
     </aside>
 
     <!-- 右侧活动人员表 -->
     <aside class="panel attendee-panel">
-      <div class="panel-tab"><i></i>活动人员表 <em>Attendees</em></div>
+      <div class="panel-tab"><i></i>活动人员表 <em>Activity personnel</em></div>
       <div class="panel-body attendee-body">
         <div class="attendee-head"><span>姓名</span><span>工号</span><span>部门</span></div>
         <div class="attendee-viewport">
@@ -100,10 +81,9 @@
     </aside>
 
     <!-- 摇杆提示 -->
-    <div id="crankHint" class="crank-hint">
-      <svg viewBox="0 0 24 24"><path d="M5 3l13 8.6-5.6 1.3L14.8 19l-2.5 1-2.3-5.8L5 17.4z" fill="#eaf2ff"/></svg>
+    <button id="crankHint" class="crank-hint" type="button" :disabled="busy" @click="onMain">
       <span>点击启动</span>
-    </div>
+    </button>
 
     <!-- 结算弹窗 -->
     <div class="popup-dim" :class="{ show: state.popupVisible }"></div>
@@ -214,18 +194,22 @@
     <div class="glitch-bars"></div>
 
     <!-- 气泡提示 -->
-    <div class="toast-stack">
-      <div v-for="q in state.qipaoList" :key="q.id" class="toast" :class="{ out: q.anim === 'out' }">{{ q.text }}</div>
+    <div class="stage-toast-stack">
+      <div v-for="q in state.qipaoList" :key="q.id" class="stage-toast" :class="{ out: q.anim === 'out' }">{{ q.text }}</div>
     </div>
 
     <!-- 底部操作 -->
     <footer class="bottom-bar">
-      <div class="tool-row">
-        <button class="tool-btn" type="button" :disabled="!canReLottery" @click="engine.reLottery()">重新抽奖</button>
-        <button class="tool-btn" type="button" :disabled="busy" @click="engine.saveAndExport()">导出结果</button>
-        <button class="tool-btn" type="button" :disabled="busy" @click="engine.reset()">重置</button>
-        <button class="tool-btn" type="button" @click="goConfig">配置</button>
-      </div>
+      <details class="stage-tools">
+        <summary aria-label="抽奖工具" title="抽奖工具">⚙</summary>
+        <div class="tool-row" @click="$event.currentTarget.parentElement.open = false">
+          <strong>{{ state.topTitle || state.COMPANY }}</strong>
+          <button class="tool-btn" type="button" :disabled="!canReLottery" @click="engine.reLottery()">重新抽奖</button>
+          <button class="tool-btn" type="button" :disabled="busy" @click="engine.saveAndExport()">导出结果</button>
+          <button class="tool-btn" type="button" :disabled="busy" @click="engine.reset()">重置</button>
+          <button class="tool-btn" type="button" @click="goConfig">配置</button>
+        </div>
+      </details>
       <button class="next-btn" type="button" :disabled="busy" @click="onMain">
         <span class="tri"><i></i><i></i></span>
         <span>{{ mainLabel }}</span>
@@ -314,6 +298,15 @@ const prizeItems = computed(() =>
       return { p: x.p, i: x.i, remaining, shine, done, hit }
     })
 )
+
+const prizeList = ref(null)
+watch([prizeList, () => state.currentPrizeIndex], () => {
+  const list = prizeList.value
+  const current = list?.querySelector('.shine')
+  if (!current) return
+  const row = Math.max(0, Array.from(list.children).indexOf(current) - 3)
+  list.scrollTop = list.children[row].offsetTop - list.firstElementChild.offsetTop
+}, { flush: 'post' })
 
 /* ---------- 人员表 ---------- */
 const attendeeRows = computed(() => {

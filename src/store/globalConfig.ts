@@ -8,6 +8,7 @@ export const useGlobalConfig = defineStore('global', {
             globalConfig: {
                 rowCount: 17,
                 isSHowPrizeList: true,
+                machineBrand: '',
                 topTitle: '2026年iFlight翼飞年会大抽奖',
                 theme: {
                     name: 'dracula',
@@ -213,6 +214,7 @@ export const useGlobalConfig = defineStore('global', {
             this.globalConfig = {
                 rowCount: 17,
                 isSHowPrizeList: true,
+                machineBrand: '',
                 topTitle: '大明内阁六部御前奏对',
                 theme: {
                     name: 'dracula',

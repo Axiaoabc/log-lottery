@@ -177,6 +177,11 @@ onMounted(() => {
                     class="w-full max-w-xs input input-bordered" />
             </div>
         </label>
+        <label class="block mb-10 form-control">
+            <span class="block mb-2 label-text">机身品牌</span>
+            <input type="text" v-model="globalConfig.globalConfig.machineBrand" maxlength="24"
+                placeholder="留空使用活动标题" class="w-full max-w-xs input input-bordered" />
+        </label>
         <label class="flex flex-row items-center w-full gap-24 mb-10 form-control">
             <div class="">
                 <div class="label">

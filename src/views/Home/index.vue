@@ -1,7 +1,14 @@
 <template>
   <!-- 扭蛋机抽奖大屏（Three.js 3D 场景 + HUD） -->
   <div class="stage-app gacha-home">
-    <div ref="rootRef" class="stage-canvas-host"></div>
+    <div ref="rootRef" class="stage-canvas-host">
+      <video src="/stage/machine.webm" muted playsinline preload="auto" aria-hidden="true"></video>
+      <div class="machine-brand">
+        <svg viewBox="0 0 224 54" role="img" :aria-label="state.COMPANY">
+          <text x="112" y="38" text-anchor="middle" :textLength="state.COMPANY.length > 6 ? 198 : undefined" lengthAdjust="spacingAndGlyphs">{{ state.COMPANY }}</text>
+        </svg>
+      </div>
+    </div>
     <StageScreen v-if="state.ready" />
   </div>
 </template>

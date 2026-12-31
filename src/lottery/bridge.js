@@ -109,7 +109,7 @@ function syncAll() {
 
   const title = String(globalConfig.globalConfig.topTitle || '').trim()
   state.topTitle = title
-  state.COMPANY = 'LOG-LOTTERY'
+  state.COMPANY = String(globalConfig.globalConfig.machineBrand || '').trim() || title || 'LUCKY DRAW'
   state.musicPlaying = !!(globalConfig.currentMusic && !globalConfig.currentMusic.paused)
 }
 
@@ -122,7 +122,7 @@ function attach() {
   const { prizeConfig, personConfig, globalConfig } = stores
   stopFns.push(watch(() => prizeConfig.prizeConfig, syncAll, { deep: true }))
   stopFns.push(watch(() => personConfig.personConfig.allPersonList, syncAll, { deep: true }))
-  stopFns.push(watch(() => globalConfig.globalConfig.topTitle, syncAll))
+  stopFns.push(watch(() => [globalConfig.globalConfig.topTitle, globalConfig.globalConfig.machineBrand], syncAll))
   stopFns.push(watch(() => globalConfig.currentMusic, () => {
     state.musicPlaying = !!(globalConfig.currentMusic && !globalConfig.currentMusic.paused)
   }, { deep: true }))
